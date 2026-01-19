@@ -1,0 +1,25 @@
+{
+    "$schema": "https://go.kicad.org/pcm/schemas/v1",
+    "name": "G-Code Tool Separator",
+    "description": "Runs pcb2gcode and splits output by tool",
+    "description_full": "Automates the workflow: runs pcb2gcode in the project folder, then separates the result into individual files per tool change with a homing footer.",
+    "identifier": "com.github.mdelaba.simplegcode",
+    "type": "plugin",
+    "author": {
+        "name": "mdelaba",
+        "contact": {
+            "web": "https://github.com/mdelaba"
+        }
+    },
+    "license": "MIT",
+    "resources": {
+        "icon": "icon.png"
+    },
+    "versions": [
+        {
+            "version": "1.0.0",
+            "status": "stable",
+            "kicad_version": "9.0"
+        }
+    ]
+}
