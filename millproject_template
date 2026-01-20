@@ -1,0 +1,28 @@
+# --- General Settings ---
+metric=true
+metricoutput=true
+output-dir=gcode
+vectorial=true
+
+# --- Tool Change Settings ---
+zchange=15.000
+
+# --- Input Files ---
+front={name}-F_Cu.gbr
+drill={name}.drl
+
+# --- Isolation (Tracing with V-bit) ---
+zwork=-0.100
+mill-feed=200
+mill-speed=1000
+offset=0.07
+zsafe=2.000
+
+# --- Drilling (With Genmitsu bits) ---
+zdrill=-1.900
+nog81=true
+drill-feed=80
+drill-speed=1000
+
+# --- Mill Drilling ---
+milldrill=false

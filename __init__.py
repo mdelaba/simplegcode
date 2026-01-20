@@ -8,13 +8,12 @@ class SimpleGcodePlugin(pcbnew.ActionPlugin):
     def defaults(self):
         self.name = "Generate & Split G-Code"
         self.category = "Fabrication"
-        self.description = "Run pcb2gcode and split files for tool changes"
+        self.description = "Setup gcode folder, run pcb2gcode, and split files."
         self.show_toolbar_button = True
-        # Optional: Add an icon.png to the folder if you want an icon
         self.icon_file_name = os.path.join(os.path.dirname(__file__), 'icon.png')
 
     def Run(self):
-        # 1. Get the current project path
+        # 1. Get Project Details
         board = pcbnew.GetBoard()
         board_path = board.GetFileName()
         
@@ -23,42 +22,70 @@ class SimpleGcodePlugin(pcbnew.ActionPlugin):
             return
 
         project_dir = os.path.dirname(board_path)
-        
-        # Check for millproject file
-        millproject_path = os.path.join(project_dir, "millproject")
-        if not os.path.exists(millproject_path):
-            wx.MessageBox(f"Error: 'millproject' file not found in:\n{project_dir}", "Missing Config", wx.OK | wx.ICON_ERROR)
-            return
+        project_name = os.path.splitext(os.path.basename(board_path))[0]
+        gcode_dir = os.path.join(project_dir, "gcode")
+        plugin_dir = os.path.dirname(__file__)
 
-        # 2. Run pcb2gcode
+        # 2. Create 'gcode' directory if it doesn't exist
+        if not os.path.exists(gcode_dir):
+            try:
+                os.makedirs(gcode_dir, exist_ok=True)
+            except OSError:
+                wx.MessageBox(f"Could not create directory:\n{gcode_dir}", "Error", wx.OK | wx.ICON_ERROR)
+                return
+
+        # 3. Create 'millproject' file if it doesn't exist
+        millproject_path = os.path.join(project_dir, "millproject")
+        
+        if not os.path.exists(millproject_path):
+            template_path = os.path.join(plugin_dir, "millproject_template")
+            
+            # Check if template exists
+            if not os.path.exists(template_path):
+                 wx.MessageBox(f"Error: Template file missing at:\n{template_path}", "Plugin Error", wx.OK | wx.ICON_ERROR)
+                 return
+
+            try:
+                # Read template
+                with open(template_path, "r") as t:
+                    template_content = t.read()
+                
+                # Fill template with project name
+                final_content = template_content.format(name=project_name)
+                
+                # Write to project dir
+                with open(millproject_path, "w") as f:
+                    f.write(final_content)
+                    
+                wx.MessageBox(f"Created default configuration:\n{millproject_path}", "Setup Complete", wx.OK | wx.ICON_INFORMATION)
+            except Exception as e:
+                wx.MessageBox(f"Could not create millproject file.\nError: {str(e)}", "Write Error", wx.OK | wx.ICON_ERROR)
+                return
+
+        # 4. Run pcb2gcode
         try:
-            # We run pcb2gcode in the project directory so it picks up millproject automatically
             subprocess.check_call(["pcb2gcode"], cwd=project_dir)
         except subprocess.CalledProcessError as e:
-            wx.MessageBox(f"pcb2gcode failed!\n\nError code: {e.returncode}", "Generation Error", wx.OK | wx.ICON_ERROR)
+            wx.MessageBox(f"pcb2gcode failed!\nCheck your Gerber filenames.\nError code: {e.returncode}", "Generation Error", wx.OK | wx.ICON_ERROR)
             return
         except FileNotFoundError:
-            wx.MessageBox("Error: 'pcb2gcode' command not found.\nIs it installed?", "Missing Tool", wx.OK | wx.ICON_ERROR)
+            wx.MessageBox("Error: 'pcb2gcode' not found in PATH.", "Missing Tool", wx.OK | wx.ICON_ERROR)
             return
 
-        # 3. Run the separation script
-        # We look for the script inside THIS plugin folder
-        plugin_dir = os.path.dirname(__file__)
+        # 5. Run the Separation Script
         script_path = os.path.join(plugin_dir, "gcode_tool_separation.py")
         
         if not os.path.exists(script_path):
-             wx.MessageBox(f"Error: Could not find script at:\n{script_path}", "Plugin Error", wx.OK | wx.ICON_ERROR)
+             wx.MessageBox(f"Error: Script missing at:\n{script_path}", "Plugin Error", wx.OK | wx.ICON_ERROR)
              return
 
         try:
-            # Run: python3 gcode_tool_separation.py <project_dir>
-            # We use 'python3' explicitly.
-            subprocess.check_call(["python3", script_path, project_dir], cwd=project_dir)
-            
-            wx.MessageBox("Success!\nG-Code generated and split.", "Done", wx.OK | wx.ICON_INFORMATION)
+            # Pass 'gcode_dir' to the script so it only scans the output folder
+            subprocess.check_call(["python3", script_path, gcode_dir], cwd=project_dir)
+            wx.MessageBox("Success!\nFiles generated in 'gcode' folder and split.", "Process Complete", wx.OK | wx.ICON_INFORMATION)
             
         except subprocess.CalledProcessError as e:
-            wx.MessageBox(f"Separation script failed!\n\nError code: {e.returncode}", "Split Error", wx.OK | wx.ICON_ERROR)
+            wx.MessageBox(f"Separation script failed!\nError code: {e.returncode}", "Split Error", wx.OK | wx.ICON_ERROR)
 
 # Register the plugin
 SimpleGcodePlugin().register()
